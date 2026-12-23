@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: pyspy-host-bot
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: GUILD_ID
+        value: "1585046915672711260"
+      - key: SESSION_CHANNEL
+        value: "host-session"
+      - key: AGENT_KEY
+        sync: false
