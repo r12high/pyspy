@@ -254,7 +254,7 @@ async def on_message(message):
         return
 
     if lower == "!status":
-        st = "connected" if AGENT_CONNECTED["value"] else "not connected"
+        st = "connected" if _agent_live() else "not connected"
         await send_embed(message.channel.id, "Status",
                           f"```Bot: {client.user}\nSession: {channel_name}\nWindows agent: {st}```")
         return
@@ -263,7 +263,7 @@ async def on_message(message):
     # Windows machine answers (that's the point of the relay). Fall back to host
     # handling only when no agent is connected.
     is_cmd = any(lower == c or lower.startswith(c + " ") for c in all_cmds)
-    if is_cmd and AGENT_CONNECTED["value"]:
+    if is_cmd and _agent_live():
         atts = [{"filename": a.filename, "url": a.url} for a in message.attachments]
         await _forward_to_agent(message.channel.id, content, atts)
         return
@@ -466,6 +466,20 @@ _pending = []            # list of dicts: {id, command, attachments, channel_id}
 _pending_lock = threading.Lock()
 AGENT_CONNECTED = {"value": False, "last_poll": 0.0, "agent": None}
 
+AGENT_TTL = 25.0
+
+def _agent_live():
+    """True only if an agent has polled/posted within AGENT_TTL seconds."""
+    with _pending_lock:
+        if not AGENT_CONNECTED["value"]:
+            return False
+        age = time.time() - AGENT_CONNECTED["last_poll"]
+        if age > AGENT_TTL:
+            AGENT_CONNECTED["value"] = False
+            return False
+    return True
+
+
 
 async def _forward_to_agent(channel_id, command, attachments):
     import uuid
@@ -574,7 +588,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "bot": str(client.user) if client.user else None,
                 "ready": bool(client.is_ready()),
                 "channel": channel_name,
-                "agent_connected": AGENT_CONNECTED["value"],
+                "agent_connected": _agent_live(),
                 "agent_last_poll": AGENT_CONNECTED["last_poll"],
                 "time": datetime.utcnow().isoformat() + "Z",
             })
@@ -585,7 +599,7 @@ class _Handler(BaseHTTPRequestHandler):
             "user": client.is_ready() if hasattr(client, "is_ready") else True,
             "time": datetime.utcnow().isoformat() + "Z",
             "channel": channel_name,
-            "agent_connected": AGENT_CONNECTED["value"],
+            "agent_connected": _agent_live(),
         })
 
     def do_POST(self):
