@@ -639,6 +639,9 @@ def _run_http():
 
 
 def main():
+    # Render host intentionally disabled: local PySpy bot owns the Discord gateway.
+    print("PySpy Render host disabled - local bot owns the gateway.")
+    return
     if not TOKEN:
         print("ERROR: DISCORD_BOT_TOKEN not set", file=sys.stderr)
         sys.exit(1)
